@@ -44,6 +44,7 @@
 :- use_module(library(pcre)).
 :- use_module(library(error)).
 :- use_module(library(debug), [assertion/1]).
+:- use_module(library(yall)).
 :- use_module(library(filesex), [directory_file_path/3]).
 
 
@@ -699,8 +700,26 @@ re_test(compile_match_3,
 
 re_test(match_ok_start, Sub==re_match{0:"c"}) :-
     re_matchsub('.', "abc", Sub, [start(2)]).
-re_test(match_bad_start1, error(domain_error(offset,3),_)) :-
+re_test(match_bad_start1, error(domain_error(offset,4),_)) :-
+    re_matchsub('.', "abc", _Sub, [start(4)]).
+re_test(match_end_start, fail) :-
     re_matchsub('.', "abc", _Sub, [start(3)]).
+re_test(match_end_start2, Sub == re_match{0:""}) :-
+    re_matchsub('$', "abc", Sub, [start(3)]).
+re_test(unset_range, Sub == re_match{0:0-1, 1:0-0, 2:0-1}) :-
+    re_matchsub("(a)?(b)", "b", Sub, [capture_type(range)]).
+re_test(unset_string, Sub == re_match{0:"xb", 1:"", 2:"b"}) :-
+    re_matchsub("x(a)?(b)", "xb", Sub, []).
+re_test(partial_soft, fail) :-
+    re_match("abc", "ab", [partial_soft(true)]).
+re_test(split_empty, Splits == ["","","a","","\u00e9","","\u4e2d","","b","",""]) :-
+    re_split("x*", "a\u00e9\u4e2db", Splits).
+re_test(replace_empty, Result == "-a-\u00e9-\u4e2d-b-") :-
+    re_replace("x*"/g, "-", "a\u00e9\u4e2db", Result).
+re_test(replace_unset, Result == "x<|b>x") :-
+    re_replace("(a)?(b)", "<\\1|\\2>", "xbx", Result).
+re_test(foldl_empty_count, Count == 3) :-
+    re_foldl([_,C0,C]>>(C is C0+1), "", "ab", 0, Count, []).
 re_test(match_bad_start2,  error(type_error(option,start=3),_)) :-
     re_matchsub('.', "abc", _Sub, [start=3]).
 re_test(match_bad_start3, error(domain_error(offset,0x80000000),_)) :-

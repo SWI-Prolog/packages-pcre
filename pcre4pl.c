@@ -419,9 +419,9 @@ utf8_seek(const char *subject, size_t len, size_t offset)
   const char *e = subject+len;
 
   for(; offset > 0; offset--)
-  { s = utf8_skip_char(s);
-    if ( s >= e )
+  { if ( s >= e )
       return (size_t)-1;
+    s = utf8_skip_char(s);
   }
 
   return s - subject;
@@ -1373,7 +1373,14 @@ re_portray_(term_t stream, term_t regex)
     return FALSE;
   if ( !get_re_copy(regex, &re) )
     return FALSE;
-  Sfprintf(fd, "<regex>(/%s/ [", PL_atom_chars(re.pattern));
+  { size_t plen;
+    const pl_wchar_t *ps;
+
+    PL_STRINGS_MARK();
+    if ( (ps = PL_atom_wchars(re.pattern, &plen)) )
+      SfprintfX(fd, "<regex>(/%.*Ws/ [", (int)plen, ps);
+    PL_STRINGS_RELEASE();
+  }
   write_re_options(fd, &sep, &re);
   Sfprintf(fd, "%s%s] $capture=%d", sep, cap_type_str(re.capture_type.flags), re.capture_size);
   sep = " ";
@@ -1409,21 +1416,30 @@ re_compile_impl(re_data *re, size_t len, char *pats)
   PCRE2_SIZE re_error_offset;
 
   if ( re->compile_bsr_flags.flags )
-  { ensure_compile_context(&compile_ctx);
+  { if ( !ensure_compile_context(&compile_ctx) )
+    { rc = FALSE;
+      goto out;
+    }
     if ( 0 != pcre2_set_bsr(compile_ctx, re->compile_bsr_flags.flags) )
     { rc = PL_representation_error("option:bsr"); /* TODO: add re->symbol (but should never happen) */
       goto out;
     }
   }
   if ( re->compile_newline_flags.flags )
-  { ensure_compile_context(&compile_ctx);
+  { if ( !ensure_compile_context(&compile_ctx) )
+    { rc = FALSE;
+      goto out;
+    }
     if ( 0 != pcre2_set_newline(compile_ctx, re->compile_newline_flags.flags) )
     { rc = PL_representation_error("option:newline"); /* TODO: add re->symbol (but should never happen) */
       goto out;
     }
   }
   if ( re->compile_ctx_flags.flags )
-  { ensure_compile_context(&compile_ctx);
+  { if ( !ensure_compile_context(&compile_ctx) )
+    { rc = FALSE;
+      goto out;
+    }
     if ( 0 != pcre2_set_compile_extra_options(compile_ctx, re->compile_ctx_flags.flags) )
     { rc = PL_representation_error("option:extra"); /* TODO: add re->symbol (but should never happen) */
       goto out;
@@ -1553,9 +1569,15 @@ put_capname(term_t t, const re_data *re, int i)
 
 static int  /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
 put_capval(term_t t, const re_data *re, re_subject *subject, int i, const PCRE2_SIZE ovector[])
-{ const char *s = &subject->subject[ovector[i*2]];
-  size_t len = ovector[i*2+1]-ovector[i*2];
+{ PCRE2_SIZE cstart = ovector[i*2];
+  PCRE2_SIZE cend   = ovector[i*2+1];
   cap_type ctype = re->capture_type.flags;
+
+  if ( cstart == PCRE2_UNSET )		/* group did not participate: */
+    cstart = cend = ovector[0];		/* empty at start of the match */
+
+  const char *s = &subject->subject[cstart];
+  size_t len = cend-cstart;
 
   if ( re->capture_names && re->capture_names[i].type != CAP_DEFAULT )
     ctype = re->capture_names[i].type;
@@ -1572,8 +1594,8 @@ put_capval(term_t t, const re_data *re, re_subject *subject, int i, const PCRE2_
       return PL_put_term_from_chars(t, REP_UTF8, len, s);
     case CAP_RANGE:
     { term_t av;
-      size_t start = bytep_to_charp(subject, ovector[i*2]);
-      size_t end   = bytep_to_charp(subject, ovector[i*2+1]);
+      size_t start = bytep_to_charp(subject, cstart);
+      size_t end   = bytep_to_charp(subject, cend);
       int rc = ( (av=PL_new_term_refs(2)) &&
 		  PL_put_int64(av+0, start) &&
 		  PL_put_int64(av+1, end-start) &&
@@ -1634,30 +1656,34 @@ unify_match(term_t t, const re_data *re, re_subject *subject,
 static int /* bool (FALSE/TRUE), as returned by PL_..._error() */
 re_error(int ec) /* ec is error code from pcre2_match() etc */
 { switch(ec)
-  { case 0:				/* Too short ovector */
-      Sdprintf("RE_ERROR: 0\n");
-      assert(0); /* Should not happen because we used pcre2_match_data_create_from_pattern() */
-    case PCRE2_ERROR_NOMATCH:
+  { case PCRE2_ERROR_NOMATCH:
+    case PCRE2_ERROR_PARTIAL:		/* partial matches are not supported */
       return FALSE;
-    case PCRE2_ERROR_NULL:
-    case PCRE2_ERROR_BADOPTION:
-    case PCRE2_ERROR_BADMAGIC:
-      return PL_representation_error("regex");
     case PCRE2_ERROR_NOMEMORY:
       return PL_resource_error("memory");
     case PCRE2_ERROR_MATCHLIMIT:
       return PL_resource_error("match_limit");
+    case PCRE2_ERROR_DEPTHLIMIT:
+      return PL_resource_error("depth_limit");
+    case PCRE2_ERROR_HEAPLIMIT:
+      return PL_resource_error("heap_limit");
+    case PCRE2_ERROR_JIT_STACKLIMIT:
+      return PL_resource_error("jit_stack");
     case PCRE2_ERROR_BADOFFSET: /* Should be caught by utf8_seek() */
       return PL_representation_error("regex-offset");
-    case PCRE2_ERROR_PARTIAL: /* TODO: do we need to handle this? See PCRE2_PARTIAL_HARD, PCRE2_PARTIAL_SOFT options */
-    /* TODO: add all the other pcre2_compile(), pcre2_match(), etc. codes here
-	     and verify that they shouldn't happen. */
+    case PCRE2_ERROR_NULL:
+    case PCRE2_ERROR_BADOPTION:
+    case PCRE2_ERROR_BADMAGIC:
     default:
-      Sdprintf("RE_ERROR: 0x%08x\n", ec);
-      assert(0);			/* TBD */
-  }
+    { PCRE2_UCHAR msg[256];
 
-  return FALSE;
+      if ( ec <= PCRE2_ERROR_UTF8_ERR1 && ec >= PCRE2_ERROR_UTF8_ERR21 )
+	return PL_representation_error("utf8");
+      if ( pcre2_get_error_message(ec, msg, sizeof msg) < 0 )
+	strcpy((char*)msg, "regex");
+      return PL_representation_error((const char*)msg);
+    }
+  }
 }
 
 
@@ -1781,10 +1807,15 @@ re_foldl_(term_t regex, term_t on,
       { rc = FALSE;
 	goto out;
       }
-      if ( ovector[1] == utf8_start )
-	utf8_start++;
-      else
-	utf8_start = ovector[1];
+      if ( ovector[1] == utf8_start )	/* empty match: advance a character */
+      { if ( utf8_start >= subject.length )
+	{ rc = PL_unify(av+2, v);
+	  break;
+	}
+	utf8_start = utf8_skip_char(subject.subject+utf8_start) - subject.subject;
+      } else
+      { utf8_start = ovector[1];
+      }
     } else if ( re_rc == PCRE2_ERROR_NOMATCH ) /* TODO: also PCRE2_ERROR_PARTIAL? */
     { rc = PL_unify(av+2, v);
       break;
