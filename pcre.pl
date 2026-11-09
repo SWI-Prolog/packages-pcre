@@ -595,6 +595,7 @@ parts_to_output(atom, Parts, String) :-
 :- table compile_replacement/2 as shared.
 
 compile_replacement(With, r(Parts, Extract)) :-
+    cache_miss,
     string_codes(With, Codes),
     phrase(replacement_parts(Parts, Pairs), Codes),
     % Pairs is LookupKey-Slot pairs, where a LookupKey might be
@@ -826,11 +827,14 @@ re_compiled(RegexIn, Regex, Options) :-
     (   blob(RegexIn, regex)
     ->  Regex = RegexIn
     ;   RegexIn = Text/Flags
-    ->  re_compiled_(Text, Flags, Regex, Options)
-    ;   re_compiled_(RegexIn, '', Regex, Options)
+    ->  re_compiled_(Text, Flags, Regex, Options),
+        check_cache_size
+    ;   re_compiled_(RegexIn, '', Regex, Options),
+        check_cache_size
     ).
 
 re_compiled_(Text, Flags, Regex, Options) =>
+    cache_miss,
     must_be(text, Text),
     must_be(atom, Flags),
     re_flags_options(Flags, Options0),
@@ -857,12 +861,31 @@ re_flag_option_(t, capture_type(term)).
 
 %!  re_flush
 %
-%   Clean pattern and replacement caches.
-%
-%   @tbd Flush automatically if the cache becomes too large.
+%   Clean pattern and replacement caches.  The caches are flushed
+%   automatically after 10,000 patterns or replacements have been
+%   added to them.
 
 re_flush :-
+    flag(pcre_cache_entries, _, 0),
     abolish_module_tables(pcre).
+
+%   cache_miss is det.
+%   check_cache_size is det.
+%
+%   Count the entries added to  the  caches  and  flush  them  if  there
+%   are too many. As this is   called   from  re_compiled/3, which may
+%   be called often, it must be cheap. The flush cannot be called from
+%   inside the tabled predicates.
+
+cache_miss :-
+    flag(pcre_cache_entries, N, N+1).
+
+check_cache_size :-
+    flag(pcre_cache_entries, N, N),
+    (   N > 10000
+    ->  re_flush
+    ;   true
+    ).
 
 %!  re_config(?Term)
 %
