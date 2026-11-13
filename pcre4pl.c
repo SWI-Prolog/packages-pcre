@@ -132,7 +132,7 @@ typedef struct re_data
 } re_data;
 
 
-static int re_compile_impl(re_data *re, size_t len, char *pats);
+static bool re_compile_impl(re_data *re, size_t len, char *pats);
 
 static void   acquire_pcre(atom_t symbol);
 static int    release_pcre(atom_t symbol);
@@ -177,7 +177,7 @@ init_re_data(re_data *re)
 static void
 write_re_options(IOSTREAM *s, const char **sep, const re_data *re);
 
-static int
+static bool
 free_pcre(re_data *re)
 { /* TODO: clearing the freed items (by assigning 0 or NULL)
 	   isn't necessary. */
@@ -292,14 +292,14 @@ write_pcre(IOSTREAM *s, atom_t symbol, int flags)
 }
 
 
-static int
+static bool
 save_pcre_options_flag(const re_options_flags *options_flag, IOSTREAM *fd)
 { return
     PL_qlf_put_uint32(options_flag->seen, fd) &&
     PL_qlf_put_uint32(options_flag->flags, fd);
 }
 
-static int
+static bool
 load_pcre_options_flag(IOSTREAM *fd, re_options_flags *options_flag)
 { return
     PL_qlf_get_uint32(fd, &options_flag->seen) &&
@@ -1097,7 +1097,7 @@ re_config_(term_t opt)
   return false; /* was: PL_type_error("compound", opt); */
 }
 
-static int
+static bool
 set_capture_name_and_type(const char *s, re_data *re, uint32_t ci)
 { const char *fs = strrchr(s, '_');
   size_t len;
@@ -1408,7 +1408,7 @@ re_portray_(term_t stream, term_t regex)
 }
 
 
-static int
+static bool
 re_compile_impl(re_data *re, size_t len, char *pats)
 { int rc; /* Every path (to label out) must set rc */
   pcre2_compile_context *compile_ctx = NULL;
@@ -1474,7 +1474,7 @@ re_compile_impl(re_data *re, size_t len, char *pats)
 }
 
 
-static int
+static bool
 re_verify_pats(size_t len, char *pats)
 { if ( strlen(pats) != len )		/* TBD: escape as \0x */
     return PL_representation_error("nul_byte"); /* TODO: add re->symbol */
@@ -1482,7 +1482,7 @@ re_verify_pats(size_t len, char *pats)
 }
 
 
-static int
+static bool
 re_set_pat(re_data *re, term_t pat, size_t len, char *pats)
 { if ( (PL_get_atom(pat, &re->pattern)) )
     PL_register_atom(re->pattern);
