@@ -200,7 +200,7 @@ free_pcre(re_data *re)
     free(re->capture_names);
     re->capture_names = NULL;
   }
-  return TRUE;
+  return true;
 }
 
 
@@ -452,7 +452,7 @@ bytep_to_charp(re_subject *subj, size_t bytep)
 
 #define GET_NCHARS_FLAGS (CVT_ATOM|CVT_STRING|CVT_LIST|REP_UTF8|CVT_EXCEPTION)
 
-static int /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int /* bool (false/true), as returned by PL_get_...() etc */
 re_get_subject(term_t t, re_subject *subj, unsigned int alloc_flags)
 { init_subject(subj);
 
@@ -465,14 +465,14 @@ re_get_subject(term_t t, re_subject *subj, unsigned int alloc_flags)
 		 *	   PROLOG EXCHANGE	*
 		 *******************************/
 
-static int /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int /* bool (false/true), as returned by PL_get_...() etc */
 get_re(term_t t, re_data **re)
 { size_t len;
   PL_blob_t *type;
 
   if ( PL_get_blob(t, (void **)re, &len, &type) && type == &pcre2_blob )
   { /* assert(len == sizeof **re); */
-    return TRUE;
+    return true;
   }
 
   *re = NULL;
@@ -481,11 +481,11 @@ get_re(term_t t, re_data **re)
 
 /* Make a copy of the data in a regex blob, clearing the flags that
    are specific to pcre2_match(). */
-static int /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int /* bool (false/true), as returned by PL_get_...() etc */
 get_re_copy(term_t t, re_data *re)
 { re_data *re_ptr;
   if ( !get_re(t, &re_ptr) )
-    return FALSE;
+    return false;
   *re = *re_ptr;
   /* Initialize the "match" flags - see also init_re_data() */
   /* TODO: Combine with init_re_data(), for defaults */
@@ -493,21 +493,21 @@ get_re_copy(term_t t, re_data *re)
   re->match_options_flags.flags = PCRE2_NO_UTF_CHECK;
   re->start_flags.seen = 0;
   re->start_flags.flags = 0;
-  return TRUE;
+  return true;
 }
 
 
 #define RE_OPTIMISE 0x0001
 
-static int /* FALSE/TRUE or -1 for error */
+static int /* false/true or -1 for error */
 effective_bool(term_t arg)
 { if ( arg )
   { int v;
     if ( PL_get_bool_ex(arg, &v) )
       return v;
-    return -1; /* Error: neither FALSE nor TRUE */
+    return -1; /* Error: neither false nor true */
   }
-  return TRUE;
+  return true;
 }
 
 /* Set a bit flag from a term (e.g. `anchored(true)`). The `mask` has
@@ -518,29 +518,29 @@ effective_bool(term_t arg)
    and `value` are the same; for multi-bit flags, `mask` is an "or" of
    all the possible values.
 */
-static int /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int /* bool (false/true), as returned by PL_get_...() etc */
 set_flag(term_t arg, re_options_flags *options_flags, uint32_t mask, uint32_t value, int invert)
 { if ( options_flags->seen&mask )
-    return TRUE; /* repeated option - ignore */
+    return true; /* repeated option - ignore */
   options_flags->seen |= mask;
   options_flags->flags &= ~mask; /* clear the bits where the value goes */
   switch( effective_bool(arg) )
-  { case TRUE:
+  { case true:
       if ( invert )
 	options_flags->flags &= ~value;
       else
 	options_flags->flags |= value;
       break;
-    case FALSE:
+    case false:
       if ( invert )
 	options_flags->flags |= value;
       else
 	options_flags->flags &= ~value;
       break;
-    default: /* -1 - Error: neither FALSE nor TRUE */
-      return FALSE;
+    default: /* -1 - Error: neither false nor true */
+      return false;
   }
-  return TRUE;
+  return true;
 }
 
 
@@ -578,7 +578,7 @@ lookup_optdef(re_optdef opt_defs[], atom_t name)
 }
 
 
-static int/* bool (FALSE/TRUE), as returned by PL_..._error() */
+static int/* bool (false/true), as returned by PL_..._error() */
 lookup_and_apply_optdef(re_optdef opt_defs[], atom_t name,
 			term_t option_term, term_t arg, uint32_t mask,
 			re_options_flags *options_flags)
@@ -588,7 +588,7 @@ lookup_and_apply_optdef(re_optdef opt_defs[], atom_t name,
   return PL_type_error("option", option_term);
 }
 
-static int/* bool (FALSE/TRUE), as returned by PL_..._error() */
+static int/* bool (false/true), as returned by PL_..._error() */
 lookup_and_apply_optdef_arg(re_optdef opt_defs[], term_t name,
 			    term_t option_term, term_t arg, uint32_t mask,
 			    re_options_flags *options_flags)
@@ -733,7 +733,7 @@ static re_optdef re_optcaptures[] =
 
 #define OPTCAPTURE_MASK (CAP_ATOM|CAP_FLOAT|CAP_INTEGER|CAP_NUMBER|CAP_RANGE|CAP_STRING|CAP_TERM|CAP_DEFAULT)
 
-static int /* bool (FALSE/TRUE), as returned by PL_..._error() */
+static int /* bool (false/true), as returned by PL_..._error() */
 get_arg_1_if_any(term_t head, atom_t *name, size_t *arity, term_t *arg)
 { if ( PL_get_name_arity(head, name, arity) && *arity <= 1 )
   { term_t argt = PL_new_term_ref();
@@ -743,19 +743,19 @@ get_arg_1_if_any(term_t head, atom_t *name, size_t *arity, term_t *arg)
     } else
     { *arg = 0;
     }
-    return TRUE;
+    return true;
   }
   *arg = 0; /* Make compiler's flow analysis happy */
   return PL_type_error("option", head);
 }
 
-static int /* bol (FALSE/TRUE), as returned by PL_...error() */
+static int /* bol (false/true), as returned by PL_...error() */
 ensure_compile_context(pcre2_compile_context **compile_ctx)
 { if ( !*compile_ctx )
     *compile_ctx = pcre2_compile_context_create(NULL);
   if ( !*compile_ctx )
     return PL_resource_error("memory");
-  return TRUE;
+  return true;
 }
 
 
@@ -771,7 +771,7 @@ ensure_compile_context(pcre2_compile_context **compile_ctx)
      processed but there's nothing in the matching code that uses
      them, nor any check that they're ignored.
 */
-static int /* bool (FALSE/TRUE), as returned by PL_..._error() */
+static int /* bool (false/true), as returned by PL_..._error() */
 re_get_options(term_t options, re_data *re)
 { term_t tail = PL_copy_term_ref(options);
   term_t head = PL_new_term_ref();
@@ -781,55 +781,55 @@ re_get_options(term_t options, re_data *re)
     size_t arity;
     term_t arg;
     if ( !get_arg_1_if_any(head, &name, &arity, &arg) )
-      return FALSE;
+      return false;
     { const re_optdef *def = lookup_optdef(re_optdefs, name);
       /* Some options can appear in multiple situations, so we can't
 	 do "else if"s. */
       if ( def )
       { if ( def->mode&RE_COMP_BOOL )
 	{ if ( !set_flag(arg, &re->compile_options_flags, def->flag, def->flag, def->mode&RE_NEG) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_MATCH_BOOL )
 	{ if ( !set_flag(arg, &re->match_options_flags, def->flag, def->flag, def->mode&RE_NEG) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_COMP_BSR )
 	{ if ( !lookup_and_apply_optdef_arg(re_optbsrs, arg,
 					    head, 0, OPTBSR_MASK, &re->compile_bsr_flags) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_COMP_NEWLINE )
 	{ if ( !lookup_and_apply_optdef_arg(re_optnewlines, arg,
 					    head, 0, OPTNEWLINE_MASK, &re->compile_newline_flags) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_COMP_COMPAT )
 	{ if ( !lookup_and_apply_optdef_arg(re_optcompats, arg,
 					   head, 0, OPTCOMPAT_MASK, &re->compile_options_flags) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_COMP_CAPTURE )
 	{ if ( !lookup_and_apply_optdef_arg(re_optcaptures, arg,
 					    head, 0, OPTCAPTURE_MASK, &re->capture_type) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_COMP_OPTIMISE )
 	{ if ( !set_flag(arg, &re->optimise_flags, RE_OPTIMISE, RE_OPTIMISE, def->mode&RE_NEG) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_COMPCTX_BOOL )
 	{ if ( !set_flag(arg, &re->compile_ctx_flags, def->flag, def->flag, def->mode&RE_NEG) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_COMPJIT_BOOL )
 	{ if ( !set_flag(arg, &re->jit_options_flags, def->flag, def->flag, def->mode&RE_NEG) )
-	    return FALSE;
+	    return false;
 	}
 	if ( def->mode&RE_MATCH_START ) /* TODO: generalize set_flag() and remove duplicate code */
 	{ uint64_t start_value;
 	  if ( !PL_get_uint64_ex(arg, &start_value) )
-	    return FALSE;
+	    return false;
 	  if ( start_value > (uint64_t)OPTSTART_MASK )
 	    return PL_domain_error("int32", arg);
 	  /* TODO: Use set_flags() style of checking "seen" etc */
@@ -1062,7 +1062,7 @@ re_config_(term_t opt)
 		  return PL_unify_atom_chars(arg, c);
 		}
 	      case CFG_INVALID:
-		return FALSE; /* was: PL_existence_error("re_config", opt); */
+		return false; /* was: PL_existence_error("re_config", opt); */
 	      case CFG_TRUE_BKWD:
 		return PL_unify_bool(arg, 1);
 	      case CFG_FALSE_BKWD:
@@ -1079,7 +1079,7 @@ re_config_(term_t opt)
 		return PL_unify_bool(arg, 0);
 	      case CFG_INVALID:
 	      case CFG_STRINGBUF_OPT:
-		return FALSE; /* was: PL_existence_error("re_config", opt); */
+		return false; /* was: PL_existence_error("re_config", opt); */
 	      case CFG_STRINGBUF: /* TODO: remove? JW: dubious. Returned for jittarget if there is not JIT support */
 	      default:
 		Sdprintf("PCRE2_CONFIG type(2): 0x%08x", o->type);
@@ -1089,12 +1089,12 @@ re_config_(term_t opt)
 	}
       }
 
-      return FALSE; /* was: PL_existence_error("re_config", opt); */
+      return false; /* was: PL_existence_error("re_config", opt); */
     }
-    return FALSE; /* was: PL_type_error("compound", opt); */
+    return false; /* was: PL_type_error("compound", opt); */
   }
 
-  return FALSE; /* was: PL_type_error("compound", opt); */
+  return false; /* was: PL_type_error("compound", opt); */
 }
 
 static int
@@ -1126,12 +1126,12 @@ set_capture_name_and_type(const char *s, re_data *re, uint32_t ci)
     re->capture_names[ci].type = CAP_DEFAULT;
   }
   if ( !(re->capture_names[ci].name = PL_new_atom_mbchars(REP_UTF8, len, s)) )
-    return FALSE;
-  return TRUE;
+    return false;
+  return true;
 }
 
 
-static int /* bool (FALSE/TRUE), as returned by PL_..._error() */
+static int /* bool (false/true), as returned by PL_..._error() */
 init_capture_map(re_data *re)
 { int name_count;
   int name_entry_size;
@@ -1150,36 +1150,36 @@ init_capture_map(re_data *re)
   for(int i=0; i<name_count; i++, table += name_entry_size)
   { if ( !set_capture_name_and_type(&table[2], re,
 				    ((table[0]&0xff)<<8) + (table[1]&0xff)) )
-      return FALSE;
+      return false;
   }
-  return TRUE;
+  return true;
 }
 
 
-static int /* FALSE or TRUE */
+static int /* false or true */
 get_pcre2_info(IOSTREAM *s, const re_data *re, uint32_t info_type, const char *descr, uint32_t *result)
 { int rc;
   if ( !re->re_compiled )
-    return FALSE; /* write_re_options() has already output a message */
+    return false; /* write_re_options() has already output a message */
   rc = pcre2_pattern_info(re->re_compiled, info_type, result);
   switch( rc )
   { case 0:
-      return TRUE;
+      return true;
     case PCRE2_ERROR_NULL:
       Sfprintf(s, "<%s:ERROR_NULL>", descr);
-      return FALSE;
+      return false;
     case PCRE2_ERROR_BADMAGIC:
       Sfprintf(s, "<%s:ERROR_BADMAGIC>", descr);
-      return FALSE;
+      return false;
     case PCRE2_ERROR_BADOPTION:
       Sfprintf(s, "<%s:ERROR_BADOPTION>", descr);
-      return FALSE;
-    case PCRE2_ERROR_UNSET: /* TODO: ?? *result = 0; return TRUE */
+      return false;
+    case PCRE2_ERROR_UNSET: /* TODO: ?? *result = 0; return true */
       Sfprintf(s, "<%s:ERROR_UNSET>", descr);
-      return FALSE;
+      return false;
     default:
       Sfprintf(s, "<%s:ERROR_[%d]>", descr, rc);
-      return FALSE;
+      return false;
   }
 }
 
@@ -1370,9 +1370,9 @@ re_portray_(term_t stream, term_t regex)
   re_data re;
   const char *sep = "";
   if ( !PL_get_stream(stream, &fd, SIO_OUTPUT) || !PL_acquire_stream(fd) )
-    return FALSE;
+    return false;
   if ( !get_re_copy(regex, &re) )
-    return FALSE;
+    return false;
   { size_t plen;
     const pl_wchar_t *ps;
 
@@ -1417,7 +1417,7 @@ re_compile_impl(re_data *re, size_t len, char *pats)
 
   if ( re->compile_bsr_flags.flags )
   { if ( !ensure_compile_context(&compile_ctx) )
-    { rc = FALSE;
+    { rc = false;
       goto out;
     }
     if ( 0 != pcre2_set_bsr(compile_ctx, re->compile_bsr_flags.flags) )
@@ -1427,7 +1427,7 @@ re_compile_impl(re_data *re, size_t len, char *pats)
   }
   if ( re->compile_newline_flags.flags )
   { if ( !ensure_compile_context(&compile_ctx) )
-    { rc = FALSE;
+    { rc = false;
       goto out;
     }
     if ( 0 != pcre2_set_newline(compile_ctx, re->compile_newline_flags.flags) )
@@ -1437,7 +1437,7 @@ re_compile_impl(re_data *re, size_t len, char *pats)
   }
   if ( re->compile_ctx_flags.flags )
   { if ( !ensure_compile_context(&compile_ctx) )
-    { rc = FALSE;
+    { rc = false;
       goto out;
     }
     if ( 0 != pcre2_set_compile_extra_options(compile_ctx, re->compile_ctx_flags.flags) )
@@ -1478,7 +1478,7 @@ static int
 re_verify_pats(size_t len, char *pats)
 { if ( strlen(pats) != len )		/* TBD: escape as \0x */
     return PL_representation_error("nul_byte"); /* TODO: add re->symbol */
-  return TRUE;
+  return true;
 }
 
 
@@ -1489,7 +1489,7 @@ re_set_pat(re_data *re, term_t pat, size_t len, char *pats)
   else
     re->pattern = PL_new_atom_mbchars(REP_UTF8, len, pats);
 
-  return TRUE;
+  return true;
 }
 
 
@@ -1528,10 +1528,10 @@ re_portray_match_options_(term_t stream, term_t options)
   int rc;
   init_re_data(&re);
   if ( !PL_get_stream(stream, &fd, SIO_OUTPUT) || !PL_acquire_stream(fd) )
-    return FALSE;
+    return false;
 
   if ( !re_get_options(options, &re) )
-  { rc = FALSE;
+  { rc = false;
     goto out;
   }
 
@@ -1546,7 +1546,7 @@ re_portray_match_options_(term_t stream, term_t options)
 }
 
 
-static int /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int /* bool (false/true), as returned by PL_get_...() etc */
 out_of_range(size_t index)
 { term_t ex;
 
@@ -1556,7 +1556,7 @@ out_of_range(size_t index)
 }
 
 
-static int /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int /* bool (false/true), as returned by PL_get_...() etc */
 put_capname(term_t t, const re_data *re, int i)
 { atom_t name;
 
@@ -1567,7 +1567,7 @@ put_capname(term_t t, const re_data *re, int i)
 }
 
 
-static int  /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int  /* bool (false/true), as returned by PL_get_...() etc */
 put_capval(term_t t, const re_data *re, re_subject *subject, int i, const PCRE2_SIZE ovector[])
 { PCRE2_SIZE cstart = ovector[i*2];
   PCRE2_SIZE cend   = ovector[i*2+1];
@@ -1607,11 +1607,11 @@ put_capval(term_t t, const re_data *re, re_subject *subject, int i, const PCRE2_
     default:
       Sdprintf("PUT_CAPVAL ctype: 0x%08x\n", ctype);
       assert(0);
-      return FALSE;
+      return false;
   }
 }
 
-static int /* bool (FALSE/TRUE), as returned by PL_get_...() etc */
+static int /* bool (false/true), as returned by PL_get_...() etc */
 unify_match(term_t t, const re_data *re, re_subject *subject,
 	    int ovsize, const PCRE2_SIZE *ovector)
 { int i;
@@ -1643,7 +1643,7 @@ unify_match(term_t t, const re_data *re, re_subject *subject,
 	  PL_cons_list(list, pair, list));
     PL_STRINGS_RELEASE();
     if ( !rc )
-      return FALSE;
+      return false;
   }
 
   { int rc = PL_unify(t, list);
@@ -1653,12 +1653,12 @@ unify_match(term_t t, const re_data *re, re_subject *subject,
 }
 
 
-static int /* bool (FALSE/TRUE), as returned by PL_..._error() */
+static int /* bool (false/true), as returned by PL_..._error() */
 re_error(int ec) /* ec is error code from pcre2_match() etc */
 { switch(ec)
   { case PCRE2_ERROR_NOMATCH:
     case PCRE2_ERROR_PARTIAL:		/* partial matches are not supported */
-      return FALSE;
+      return false;
     case PCRE2_ERROR_NOMEMORY:
       return PL_resource_error("memory");
     case PCRE2_ERROR_MATCHLIMIT:
@@ -1701,11 +1701,11 @@ re_matchsub_(term_t regex, term_t on, term_t result, term_t options)
   init_subject(&subject);
 
   if ( !get_re_copy(regex, &re) )
-    return FALSE;
+    return false;
   if ( !re_get_subject(on, &subject, 0) )
-    return FALSE;
+    return false;
   if ( !re_get_options(options, &re) )
-    return FALSE;
+    return false;
 
   /* From here on, all errors must do "rc = xxx; go to out" */
   /* TODO: conditionally allocate match_data on the stack? (As in the PCRE1 code) */
@@ -1727,7 +1727,7 @@ re_matchsub_(term_t regex, term_t on, term_t result, term_t options)
 	rc = unify_match(result, &re, &subject, re_rc,
 			 pcre2_get_ovector_pointer(match_data));
       else
-	rc = TRUE;
+	rc = true;
     } else
     { rc = re_error(re_rc);
     }
@@ -1769,18 +1769,18 @@ re_foldl_(term_t regex, term_t on,
   init_subject(&subject);
 
   if ( !PL_put_term(av+0, closure) )
-    return FALSE;
+    return false;
 		 /* av+1 is match */
   if ( !PL_put_term(av+2, v0) )
-    return FALSE;
+    return false;
 		 /* av+3 = v1 */
 
   if ( !get_re_copy(regex, &re) )
-    return FALSE;
+    return false;
   if ( !re_get_subject(on, &subject, BUF_STACK) ) /* Different from re_matchsub_() */
-    return FALSE;
+    return false;
   if ( !re_get_options(options, &re) )
-    return FALSE;
+    return false;
 
   /* From here on, all errors must do "rc = xxx; go to out" */
   match_data = pcre2_match_data_create_from_pattern(re.re_compiled, NULL);
@@ -1804,7 +1804,7 @@ re_foldl_(term_t regex, term_t on,
 	   !PL_call_predicate(NULL, PL_Q_PASS_EXCEPTION, pred, av) ||
 	   !PL_put_term(av+2, av+3) ||
 	   !PL_put_variable(av+3) )
-      { rc = FALSE;
+      { rc = false;
 	goto out;
       }
       if ( ovector[1] == utf8_start )	/* empty match: advance a character */
