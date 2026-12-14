@@ -338,7 +338,7 @@ re_matchsub(Regex, String, Subs, Options) :-
 %  ?- String = "{START} Mary {END} had a {START} little lamb {END}",
 %     re_foldl(range_match,
 %              "{START} *?(?<piece>.*) *?{END}",
-%              String, _{string:String,index:piece}-Matches, _-[],
+%              String, #{string:String,index:piece}-Matches, _-[],
 %              [capture_type(range),greedy(false)]).
 %  Matches = [8-"Mary", 33-"little lamb"].
 %  ```
